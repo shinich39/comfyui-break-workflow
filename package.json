@@ -4,7 +4,7 @@
   "description": "Break the execution, save the incompleted image then continue later.",
   "type": "module",
   "scripts": {
-    "commit": "node scripts/commit.js"
+    "deploy": "node scripts/deploy.js"
   },
   "repository": {
     "type": "git",
