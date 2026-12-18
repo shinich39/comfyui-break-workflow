@@ -2,7 +2,7 @@
 @author: shinich39
 @title: comfyui-break-workflow
 @nickname: comfyui-break-workflow
-@version: 1.0.0
+@version: 1.0.2
 @description: Break the execution, save the incompleted image then continue later.
 """
 

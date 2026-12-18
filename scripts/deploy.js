@@ -1,6 +1,14 @@
 import { execSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
 import fs from "node:fs";
 import 'dotenv/config';
+const venvPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "venv");
+
+if (process.env.VIRTUAL_ENV?.toLowerCase() !== venvPath.toLowerCase()) {
+  execSync(`call "${venvPath}\\Scripts\\activate.bat" && "${process.execPath}" "${fileURLToPath(import.meta.url)}"`, { stdio: "inherit" });
+  process.exit(0);
+}
 
 // const message = process.argv[2];
 // if (!message) {
@@ -43,6 +51,8 @@ try {
     `comfy node publish --token ${process.env.API_TOKEN}`,
   ].join(" && "));
 } catch(err) {
-  console.error(err);
+  console.log(err.stdout.toString("utf8"));
+  console.log(err.stderr.toString("utf8"));
+  // console.error(err);
   process.exit(1);
 }
