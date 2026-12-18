@@ -18,6 +18,40 @@ const Settings = {
   "Debug": false,
 }
 
+function formatLogArg(value) {
+  if (value instanceof Error) return value.stack || `${value.name}: ${value.message}`;
+  if (typeof value === "string") return value;
+
+  try {
+    const seen = new WeakSet();
+    return JSON.stringify(value, (_key, item) => {
+      if (typeof item === "bigint") return `${item}n`;
+      if (item instanceof Error) {
+        return { name: item.name, message: item.message, stack: item.stack };
+      }
+      if (item && typeof item === "object") {
+        if (seen.has(item)) return "[Circular]";
+        seen.add(item);
+      }
+      return item;
+    }, 2) ?? String(value);
+  } catch {
+    return String(value);
+  }
+}
+
+function log(level, ...args) {
+  console[level](...args);
+  if (!Settings.Debug) return;
+
+  const message = args.map(formatLogArg).join(" ").slice(0, 131072);
+  api.fetchApi("/shinich39/comfyui-break-workflow/log", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ level, message }),
+  }).catch(() => {});
+}
+
 function getBreakNodes(workflow) {
   return workflow.nodes.filter((n) => n.type === CLASS_NAME && n.mode !== 4);
 }
@@ -140,8 +174,8 @@ async function handleFile(file) {
   }
 
   if (Settings["Debug"]) {
-    console.log("[comfyui-break-workflow] handleFile() Workflow\n", workflow);
-    console.log("[comfyui-break-workflow] handleFile() Prompt\n", prompt);
+    log("log", "[comfyui-break-workflow] handleFile() Workflow\n", workflow);
+    log("log", "[comfyui-break-workflow] handleFile() Prompt\n", prompt);
   }
 
   if (workflow && prompt) {
@@ -161,7 +195,7 @@ async function handleFile(file) {
         //   console.log("[comfyui-break-workflow]\n", res);
         // }
       } catch (err) {
-        console.error(err);
+        log("error", err);
       }
     }
 
@@ -175,7 +209,7 @@ app.registerExtension({
       id: 'shinich39.BreakWorkflow.Debug',
       category: ['BreakWorkflow', 'Pray for modularism', 'Debug'],
       name: 'Debug',
-      tooltip: 'Write prompts in the browser console for debug.',
+      tooltip: 'Write debug logs to the Python terminal and browser console.',
       type: 'boolean',
       defaultValue: false,
       onChange: (value) => {
@@ -243,7 +277,7 @@ app.registerExtension({
         }
 
         if (Settings["Debug"]) {
-          console.log(`[comfyui-break-workflow] api.queuePrompt() workflow.${PROP_NAME}`, workflow[PROP_NAME]);
+          log("log", `[comfyui-break-workflow] api.queuePrompt() workflow.${PROP_NAME}`, workflow[PROP_NAME]);
         }
 
         // if break value is 0,
@@ -314,14 +348,14 @@ app.registerExtension({
         }
 
         if (Settings["Debug"]) {
-          console.log("[comfyui-break-workflow] api.queuePrompt() Output\n", output);
-          console.log(`[comfyui-break-workflow] api.queuePrompt() Workflow\n`, workflow);
+          log("log", "[comfyui-break-workflow] api.queuePrompt() Output\n", output);
+          log("log", `[comfyui-break-workflow] api.queuePrompt() Workflow\n`, workflow);
         }
 
         return await origQueuePrompt.apply(this, arguments);
       }
   
-      console.log("[comfyui-break-workflow] initialized");
+      log("log", "[comfyui-break-workflow] initialized");
     }, 1024 * 1);
   },
   nodeCreated(node) {
@@ -338,7 +372,7 @@ app.registerExtension({
         const brokenNodes = getNextNodes(p.workflow, node);
 
         if (Settings["Debug"]) {
-          console.log("[comfyui-break-workflow]\n", brokenNodes);
+          log("log", "[comfyui-break-workflow]\n", brokenNodes);
         }
 
         const nodes = app.graph.nodes.filter((n) => !!brokenNodes.find((nn) => n.id === nn.id));
@@ -366,7 +400,7 @@ app.registerExtension({
           const files = filterFiles(e.dataTransfer.files);
 
           if (Settings["Debug"]) {
-            console.log("[comfyui-break-workflow]\n", files);
+            log("log", "[comfyui-break-workflow]\n", files);
           }
           
           for (const file of files) {
@@ -374,7 +408,7 @@ app.registerExtension({
           }
   
         } catch(err) {
-          console.error(err);
+          log("error", err);
         }
         return true;
        }
